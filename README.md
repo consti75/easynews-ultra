@@ -28,7 +28,15 @@ Measured on answers recorded from Easynews in December 2026. The rules of Easyne
 
 ## Run it
 
-Docker:
+Docker, ready-made image for PCs and ARM servers:
+
+```sh
+docker run -d --name easynews-ultra --restart unless-stopped \
+  -p 127.0.0.1:7000:7000 -v easynews-ultra:/data \
+  ghcr.io/consti75/easynews-ultra:latest
+```
+
+or built from source:
 
 ```sh
 git clone https://github.com/consti75/easynews-ultra.git
@@ -90,7 +98,7 @@ Not affiliated with Easynews or Stremio. MIT licence.
 
 Add-on für Stremio, Nuvio und AIOStreams, das Filme und Serien aus deinem eigenen Easynews-Account abspielt.
 
-1. Repository klonen und darin `docker compose up -d --build` ausführen, oder `npm start` mit Node.js ab Version 20.
+1. Den `docker run`-Befehl von oben ausführen, oder das Repository klonen und `npm start` mit Node.js ab Version 20 starten.
 2. `http://localhost:7000/configure` öffnen. Die Seite ist auch auf Deutsch.
 3. Zugang eingeben, Sprachen antippen, Link installieren.
 
