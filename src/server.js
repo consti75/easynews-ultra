@@ -1,8 +1,8 @@
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { DEFAULTS, normalizeConfig, openConfig, sealConfig } from './config.js';
-import { AuthError, isThere, resolve, verify } from './easynews.js';
+import { DEFAULTS, normalizeConfig, openConfig, sealConfig, secret, StorageError } from './config.js';
+import { AuthError, isThere, reason, resolve, verify } from './easynews.js';
 import { NotFound } from './meta.js';
 import { findFiles, replacements, toStream } from './streams.js';
 import { page } from './page.js';
@@ -191,9 +191,14 @@ async function route(req, res) {
 export function createApp() {
   return createServer((req, res) => {
     route(req, res).catch(error => {
+      if (error instanceof StorageError && !res.headersSent) {
+        console.error(error.message);
+        return send(res, 500, { error: 'storage' });
+      }
       const status = error instanceof AuthError ? 401 : error instanceof NotFound ? 404 : error.status ?? (error instanceof URIError ? 400 : 502);
-      if (status === 502) console.error(error.message);
-      if (!res.headersSent) send(res, status, { error: status === 401 ? 'login' : status === 404 ? 'not found' : status === 502 ? 'down' : 'request' });
+      const detail = status === 502 ? reason(error) : '';
+      if (status === 502) console.error(`${error.message}${detail ? ` (${detail})` : ''}`);
+      if (!res.headersSent) send(res, status, { error: status === 401 ? 'login' : status === 404 ? 'not found' : status === 502 ? 'down' : 'request', ...(detail && { detail }) });
       else res.end();
     });
   });
@@ -201,5 +206,10 @@ export function createApp() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT) || 7000;
+  try {
+    secret();
+  } catch (error) {
+    console.error(error.message); // shown at the start, not only when somebody creates a link
+  }
   createApp().listen(port, () => console.log(`Easynews Ultra ${version}: http://localhost:${port}/configure`));
 }

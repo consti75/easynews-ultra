@@ -107,9 +107,25 @@ export function search(creds, query, { page = 1, perPage = PAGE_SIZE, field = 'g
   }), r => (r.items.length ? 6 * HOUR : HOUR / 6));
 }
 
+/** Throws AuthError for a wrong login. One retry, because single requests do fail now and then. */
 export async function verify(creds) {
-  const result = await request(creds, 'test', 1, 1);
-  return Boolean(result);
+  try {
+    await request(creds, 'test', 1, 1);
+  } catch (error) {
+    if (error instanceof AuthError) throw error;
+    await new Promise(r => setTimeout(r, 400));
+    await request(creds, 'test', 1, 1);
+  }
+}
+
+/** A short reason without private data: "timeout", "ENOTFOUND", "HTTP 503". */
+export function reason(error) {
+  if (error.name === 'TimeoutError') return 'timeout';
+  const status = /^Easynews answered (\d{3})$/.exec(error.message)?.[1];
+  if (status) return `HTTP ${status}`;
+  if (error instanceof SyntaxError) return 'unexpected answer';
+  const code = error.cause?.code ?? error.code;
+  return /^[A-Z_]{3,40}$/.test(code) ? code : '';
 }
 
 class Missing extends Error {}

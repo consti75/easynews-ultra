@@ -83,6 +83,12 @@ In AIOStreams, add the copied address as a custom add-on.
 - The video goes straight from Easynews to your player. The server only passes on the address.
 - "Try a search" on the set-up page shows what was found, what was sorted out and why. Its report contains no login and helps with bug reports.
 
+## Problems
+
+- **"The add-on cannot save its key"**: the container may not write to `/data`, which happens with folders of your own (`-v /my/folder:/data`), for example on a NAS. Add `-e SECRET=a-long-random-text` and create the container again, or run `chown 1000:1000 /my/folder`. A named volume as in the command above needs neither.
+- **"Could not reach Easynews"**: the reason is in brackets. `ENOTFOUND` and `EAI_AGAIN` mean that DNS does not work in the container, `timeout` that a firewall or VPN blocks the connection.
+- Everything else: `docker logs easynews-ultra`.
+
 ## Known limits
 
 - Easynews answers the first request even for files it no longer has. The add-on therefore asks several times, so opening a title can take up to 4 seconds longer the first time.
@@ -103,3 +109,5 @@ Add-on für Stremio, Nuvio und AIOStreams, das Filme und Serien aus deinem eigen
 3. Zugang eingeben, Sprachen antippen, Link installieren.
 
 Auf einem Server braucht Stremio HTTPS, siehe das Caddy-Beispiel oben. Den Link nicht weitergeben, er öffnet deinen Easynews-Account.
+
+Meldet die Seite, dass der Schlüssel nicht gespeichert werden kann, darf der Container nicht in `/data` schreiben. Dann `-e SECRET=ein-langer-zufälliger-Text` ergänzen und den Container neu erstellen.

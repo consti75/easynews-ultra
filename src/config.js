@@ -14,19 +14,26 @@ export const DEFAULTS = {
 
 const SORTS = ['quality', 'size', 'date'];
 
+/** The key for the links could not be read or saved, for example in a folder without write access. */
+export class StorageError extends Error {}
+
 let key;
 /** The key comes from SECRET, or is generated once and kept in DATA_DIR. */
-function secret() {
+export function secret() {
   if (key) return key;
   let raw = process.env.SECRET;
   if (!raw) {
     const dir = process.env.DATA_DIR || 'data';
     const file = join(dir, 'secret.key');
-    if (existsSync(file)) raw = readFileSync(file, 'utf8').trim();
-    else {
-      raw = randomBytes(32).toString('hex');
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(file, raw, { mode: 0o600 });
+    try {
+      if (existsSync(file)) raw = readFileSync(file, 'utf8').trim();
+      if (!raw) { // no file yet, or an empty one from a full disk
+        raw = randomBytes(32).toString('hex');
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(file, raw, { mode: 0o600 });
+      }
+    } catch (error) {
+      throw new StorageError(`Cannot read or write ${file} (${error.code}). Set SECRET to a long random text, or make the folder writable for user id ${process.getuid?.() ?? 'of this process'}.`);
     }
   }
   key = createHash('sha256').update(raw).digest();

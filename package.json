@@ -1,6 +1,6 @@
 {
   "name": "easynews-ultra",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Fast, accurate Easynews add-on for Stremio, Nuvio and AIOStreams",
   "type": "module",
   "main": "src/server.js",
