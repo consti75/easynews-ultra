@@ -34,8 +34,8 @@ function translations(imdb) {
   });
 }
 
-const cinemeta = (type, imdb) => cache.wrap(`cm:${imdb}`, async () => {
-  const { meta } = await getJson(`https://v3-cinemeta.strem.io/meta/${type}/${imdb}.json`);
+const cinemeta = (type, imdb, timeout) => cache.wrap(`cm:${imdb}`, async () => {
+  const { meta } = await getJson(`https://v3-cinemeta.strem.io/meta/${type}/${imdb}.json`, timeout);
   if (!meta?.name) throw new NotFound(imdb);
   return meta;
 }, () => DAY);
@@ -58,6 +58,35 @@ async function tmdbToImdb(type, id) {
   const rows = await cache.wrap(`tm:${type}:${id}`, () => wikidata(`SELECT ?x WHERE { ?i wdt:${prop} "${id}"; wdt:P345 ?x } LIMIT 1`));
   if (!rows.length) throw new NotFound(`tmdb:${id}`);
   return rows[0].x.value;
+}
+
+/** First and last year. A single year means that it ended in the same year, unless there are more seasons. */
+function period(meta) {
+  const text = String(meta.releaseInfo ?? meta.year ?? '');
+  const years = text.match(/\d{4}/g)?.map(Number) ?? [];
+  const seasons = new Set((meta.videos ?? []).map(v => v.season).filter(s => s > 0));
+  const single = /^\s*\d{4}\s*$/.test(text) && seasons.size === 1;
+  return { year: years[0], endYear: years[1] ?? (single ? years[0] : undefined) };
+}
+
+const episodeOf = (meta, season, episode) => (meta.videos ?? []).find(v => v.season === season && (v.episode ?? v.number) === episode);
+
+/** Extra information must not hold up the list. It goes on loading for the next time. */
+const within = (ms, promise, otherwise) => Promise.race([promise.catch(() => otherwise), new Promise(r => setTimeout(r, ms, otherwise).unref())]);
+
+/** Other series with exactly the same name, for example "Merlin" from 1998 and from 2008. */
+async function namesakes(name, imdb, season, episode) {
+  const id = words(name).join(' ');
+  if (!id) return [];
+  const found = await cache.wrap(`ns:${id}`, async () => {
+    const { metas = [] } = await getJson(`https://v3-cinemeta.strem.io/catalog/series/top/search=${encodeURIComponent(name)}.json`, 2500);
+    return metas.filter(m => words(m.name).join(' ') === id && /\d{4}/.test(m.releaseInfo ?? '')).map(m => m.id);
+  });
+  const metas = await Promise.all(found.filter(x => x !== imdb).slice(0, 4).map(x => cinemeta('series', x, 2500).catch(() => null)));
+  return metas.filter(Boolean).map(m => {
+    const video = episodeOf(m, season, episode);
+    return { ...period(m), seconds: minutes(m.runtime) * 60 || undefined, hasEpisode: m.videos?.length ? Boolean(video) : undefined, episodeTitle: video?.name ?? video?.title };
+  }).filter(n => n.year);
 }
 
 const minutes = text => {
@@ -136,7 +165,8 @@ export async function lookup(type, id, languages = []) {
   }
 
   if (type === 'series' && !(episode >= 0 && season >= 0)) throw new NotFound(id);
-  const years = String(base.releaseInfo ?? base.year ?? '').match(/\d{4}/g)?.map(Number) ?? [];
+  const { year, endYear } = period(base);
+  const own = episodeOf(base, season, episode);
   const regular = (base.videos ?? []).filter(v => v.season > 0)
     .sort((a, b) => a.season - b.season || (a.episode ?? a.number) - (b.episode ?? b.number));
   const position = regular.findIndex(v => v.season === season && (v.episode ?? v.number) === episode);
@@ -153,8 +183,10 @@ export async function lookup(type, id, languages = []) {
     name: base.name,
     forms: titleForms(titles),
     loose: looseForms(titles),
-    year: years[0],
-    endYear: type === 'series' ? years[1] : undefined,
+    year,
+    endYear: type === 'series' ? endYear : undefined,
+    episodeTitle: own?.name ?? own?.title,
+    namesakes: type === 'series' && parts[0] !== 'kitsu' ? await within(3000, namesakes(base.name, imdb, season, episode), []) : [],
     absolute: position >= 0 ? position + 1 : undefined,
     onlySeason,
     country: country(base.country),

@@ -93,6 +93,9 @@ In AIOStreams, add the copied address as a custom add-on.
 
 - Easynews answers the first request even for files it no longer has. The add-on therefore asks several times, so opening a title can take up to 4 seconds longer the first time.
 - If no working file exists in your language, playback still fails.
+- Series with the same name are told apart by year, episode title and running time. A file whose name has none of these stays in the list.
+
+What is new in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Development
 

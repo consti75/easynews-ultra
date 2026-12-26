@@ -48,7 +48,10 @@ export function buildQueries(want) {
   const other = [`${s}x${pad(e)}`];
   if (s === 1) other.push(`E${pad(e)}`); // old series are often posted without a season
   if (want.anime) for (const n of [absolute, s === 1 ? e : undefined]) if (n) other.push(pad(n));
-  return [{ text: `${titles} S${pad(s)}E${pad(e)}`, field: 'gps' }, { text: `${titles} ${anyOf(other)}`, field: 'gps' }];
+  // Miniseries are often posted as "Merlin.Episode.1.1998" or "Merlin.1998.Part.1".
+  const miniseries = s === 1 && want.onlySeason && want.year && want.endYear === want.year
+    ? [{ text: `${titles} ${want.year} (Episode | Part | Teil | Folge)`, field: 'gps' }] : [];
+  return [{ text: `${titles} S${pad(s)}E${pad(e)}`, field: 'gps' }, { text: `${titles} ${anyOf(other)}`, field: 'gps' }, ...miniseries];
 }
 
 /** Reads on only while the end of a page still brings usable files. */

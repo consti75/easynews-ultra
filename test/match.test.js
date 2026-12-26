@@ -104,3 +104,19 @@ test('films: US, UK and local titles, numbered parts and second titles', () => {
   all(mind, true, ['Genie.und.Wahnsinn.2001.German.1080p', 'A.Beautiful.Mind.2001.2160p']);
   all(mind, false, ['Genie.und.Wahnsinn.German.1080p', ['Genie.und.Wahnsinn.2001.German', '', 45]]);
 });
+
+test('series: two shows with the same name are kept apart', () => {
+  const mini = { year: 1998, endYear: 1998, seconds: 182 * 60, episodeTitle: 'Episode 1' };
+  const bbc = { year: 2008, endYear: 2012, seconds: 45 * 60, episodeTitle: "The Dragon's Call" };
+  const old = series(['Merlin'], 1, 1, { ...mini, onlySeason: true, namesakes: [{ ...bbc, hasEpisode: true }] });
+  all(old, true, [['Merlin.Episode.1.1998.German.DVDRiP.x264.iNTERNAL-CiA', '', 88], ['Merlin.1998.Part.1.German.DVDRip', '', 88], ['Merlin.S01E01.German.DVDRip', '', 90]]);
+  all(old, false, [['Merlin.S01E01.The.Dragons.Call.1080p.BluRay.REMUX', '', 90], ['Merlin.2008.S01E01.720p', '', 45], ['Merlin.S01E01.Ruf.des.Drachen.DL.German', '', 43], ['Merlin.S01E01.720p.2008', '', 45]]);
+  const now = series(['Merlin'], 1, 1, { ...bbc, namesakes: [{ ...mini, hasEpisode: true }] });
+  all(now, true, ['Merlin.S01E01.The.Dragons.Call.1080p', 'Merlin.S01E01.Ruf.des.Drachen.DL.German', 'Merlin.2008.S01E01.720p', 'Merlin.S01E01.720p']);
+  all(now, false, ['Merlin.Episode.1.1998.German.DVDRiP']);
+  // A year in an episode title is no reason to drop a file when no namesake is from that year.
+  all(series(['Show'], 1, 1, { year: 2010, endYear: 2012, namesakes: [{ year: 1990, endYear: 1991 }] }), true, ['Show.S01E01.1969.720p']);
+
+  assert.equal(buildQueries({ type: 'series', titles: ['Merlin'], season: 1, episode: 1, year: 1998, endYear: 1998, onlySeason: true })[2].text, '"Merlin" 1998 (Episode | Part | Teil | Folge)');
+  assert.equal(buildQueries({ type: 'series', titles: ['Merlin'], season: 1, episode: 1, year: 2008, endYear: 2012 }).length, 2);
+});

@@ -142,6 +142,34 @@ function yearFits(year, want) {
   return year >= want.year - 1 && year <= (want.endYear ?? 2100) + 1;
 }
 
+const GENERIC = /^(?:(?:episode|folge|teil|part|chapter|kapitel|pilot|finale|tba) ?)+(?:\d+|[ivx]+)?$/;
+const contains = (list, part) => list.some((_, i) => startsWith(list, part, i));
+function named(list, title) {
+  const w = words(title);
+  if (ARTICLES.has(w[0])) w.shift();
+  return w.join('').length >= 4 && !GENERIC.test(w.join(' ')) && contains(list, w);
+}
+
+/**
+ * Two shows can share a name: "Merlin" is a miniseries from 1998 and a BBC series from 2008.
+ * The year decides, then the title of the episode, then the running time. Without any of
+ * these the file stays in the list.
+ */
+export function fromNamesake(text, seconds, want) {
+  if (!want.namesakes?.length) return false;
+  const title = new Set(want.forms.flat());
+  const list = words(text);
+  const years = list.filter(w => YEAR.test(w) && !title.has(w)).map(Number);
+  if (years.some(y => yearFits(y, want))) return false;
+  if (years.some(y => want.namesakes.some(n => yearFits(y, { type: 'series', ...n })))) return true;
+  // A namesake without this episode cannot be the source of the file.
+  const others = want.namesakes.filter(n => n.hasEpisode !== false);
+  if (want.episodeTitle && named(list, want.episodeTitle)) return false;
+  if (others.some(n => n.episodeTitle && named(list, n.episodeTitle))) return true;
+  const near = (a, share) => a && Math.abs(seconds - a) <= a * share;
+  return Boolean(seconds && want.seconds && !near(want.seconds, 0.35) && others.some(n => near(n.seconds, 0.15)));
+}
+
 /** Garbage names such as "a8f3e01b9c" or "abc.xyz" say nothing about the content. */
 export function isObfuscated(name) {
   const s = String(name ?? '').trim();
@@ -251,6 +279,12 @@ function subjectCandidates(subject) {
  * Returns { ok, via, label, why }.
  */
 export function matchFile(file, want) {
+  const result = matchName(file, want);
+  if (result.ok && want.type === 'series' && fromNamesake(`${file.name} ${result.label}`, file.seconds, want)) return { ok: false, why: 'other-show' };
+  return result;
+}
+
+function matchName(file, want) {
   const { name, subject, seconds } = file;
   if (/(?:^|[^a-z])(?:sample|trailer|teaser)(?:[^a-z]|$)/i.test(name) && seconds < 600) return { ok: false, why: 'sample' };
   // Films posted in halves (cd1, cd2) are as useless as samples.
