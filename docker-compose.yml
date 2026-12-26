@@ -1,0 +1,14 @@
+services:
+  easynews-ultra:
+    build: .
+    container_name: easynews-ultra
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:7000:7000" # reachable for the reverse proxy on this machine only
+    environment:
+      # PUBLIC_URL: https://easynews.example.org
+      TRUST_PROXY: "true"
+    volumes:
+      - data:/data
+volumes:
+  data:
