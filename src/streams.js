@@ -1,7 +1,7 @@
 import { Cache } from './cache.js';
 import { PAGE_SIZE, checkFiles, known, search } from './easynews.js';
 import { lookup } from './meta.js';
-import { episodeTag, matchFile } from './match.js';
+import { episodeTag, matchFile, missingYear } from './match.js';
 
 const pad = n => String(n).padStart(2, '0');
 
@@ -14,6 +14,7 @@ function anyOf(terms) {
 }
 
 const MAX_TITLES = 8;
+const CHECK_FILES = Number(process.env.CHECK_FILES ?? 20);
 
 /**
  * "Harry Potter 1 Der Stein der Weisen" does not contain the phrase "Harry Potter und der
@@ -150,10 +151,13 @@ function compare(config) {
   };
 }
 
-/** "⭐ DE · ⭐ EN · RU": chosen languages first and marked. */
+const FLAGS = { de: '🇩🇪', en: '🇬🇧', fr: '🇫🇷', es: '🇪🇸', it: '🇮🇹', nl: '🇳🇱', pt: '🇵🇹', pl: '🇵🇱', ru: '🇷🇺', ja: '🇯🇵', ko: '🇰🇷', zh: '🇨🇳', sv: '🇸🇪', da: '🇩🇰', no: '🇳🇴', fi: '🇫🇮', tr: '🇹🇷', cs: '🇨🇿', hu: '🇭🇺', ar: '🇸🇦', hi: '🇮🇳', uk: '🇺🇦', el: '🇬🇷', ro: '🇷🇴', he: '🇮🇱', th: '🇹🇭' };
+const flagged = code => [code.toUpperCase(), FLAGS[code]].filter(Boolean).join(' ');
+
+/** "⭐ DE 🇩🇪 · ⭐ EN 🇬🇧 · RU 🇷🇺": chosen languages first and marked. AIOStreams reads the flags. */
 function languageLine(found, chosen) {
-  const mine = chosen.filter(l => found.includes(l)).map(l => `⭐ ${l.toUpperCase()}`);
-  return [...mine, ...found.filter(l => !chosen.includes(l)).map(l => l.toUpperCase())].join(' · ');
+  const mine = chosen.filter(l => found.includes(l)).map(l => `⭐ ${flagged(l)}`);
+  return [...mine, ...found.filter(l => !chosen.includes(l)).map(flagged)].join(' · ');
 }
 
 /** Same name and same size: a repost of the identical file. */
@@ -171,16 +175,23 @@ function unique(files) {
 const lists = new Cache({ max: 20_000, ttl: 24 * 3_600_000 });
 const bestLanguage = (file, chosen) => chosen.find(l => file.languages.includes(l));
 
-/** The next best file of the same film or episode in the same language. */
+/**
+ * The most similar files of the same film or episode: same language, same resolution
+ * (otherwise the next lower one), and about the same size.
+ */
 export function replacements(hash, chosen) {
   const list = lists.get(hash) ?? [];
-  const at = list.findIndex(f => f.hash === hash);
-  if (at < 0) return { file: undefined, others: [] };
-  const language = bestLanguage(list[at], chosen);
-  const same = list.filter((f, i) => i !== at && known(f) !== false && bestLanguage(f, chosen) === language);
-  // Same resolution first, then the order of the list; files already known to work before others.
-  const score = f => (f.res === list[at].res ? 0 : 1) + (known(f) ? 0 : 2);
-  return { file: list[at], others: language ? same.sort((a, b) => score(a) - score(b)) : [] };
+  const file = list.find(f => f.hash === hash);
+  if (!file) return { file: undefined, others: [] };
+  const language = bestLanguage(file, chosen) ?? file.languages[0];
+  const same = list.filter(f => f !== file && known(f) !== false && (language ? f.languages.includes(language) : !f.languages.length));
+  const score = f => {
+    const step = RES.indexOf(f.res) - RES.indexOf(file.res);
+    const size = Math.abs(Math.log((f.size || 1) / (file.size || 1)));
+    // Among files of similar size one that is known to work wins.
+    return (step < 0 ? 5 - step * 10 : step * 10) + Math.min(size, 4) - (known(f) ? 0.2 : 0);
+  };
+  return { file, others: same.map(f => [score(f), f]).sort((a, b) => a[0] - b[0]).map(x => x[1]) };
 }
 
 /** Search, match, filter and sort. `report` receives numbers for the test page. */
@@ -212,7 +223,7 @@ export async function findFiles(config, type, id, report = {}) {
         rejected[m.why] = (rejected[m.why] ?? 0) + 1;
         continue;
       }
-      matched.push({ ...file, farm, port, label: m.label, via: m.via, res: resolution(file), languages: languagesOf(file, `${m.label} ${file.name}`) });
+      matched.push({ ...file, farm, port, label: m.label, via: m.via, year: missingYear(m.via === 'subject' ? m.label : file.name, file.seconds, want), res: resolution(file), languages: languagesOf(file, `${m.label} ${file.name}`) });
     }
   }
   const all = unique(matched);
@@ -224,7 +235,10 @@ export async function findFiles(config, type, id, report = {}) {
 
   const checkStarted = Date.now();
   const budget = Number(process.env.CHECK_MS ?? 4000);
-  if (budget > 0) await checkFiles(config, wanted, budget);
+  // Only the first chosen language is checked in advance, everything else when it is played.
+  const inAdvance = budget > 0 ? wanted.filter(f => f.languages.includes(config.languages[0])).slice(0, CHECK_FILES) : [];
+  // AIOStreams gives up after 7 seconds, so a slow search leaves less time for the check.
+  await checkFiles(config, inAdvance, Math.max(Math.min(budget, 6000 - (checkStarted - started)), Math.min(budget, 800)));
   report.checkMs = Date.now() - checkStarted;
   const gone = wanted.filter(f => known(f) === false);
   if (gone.length) rejected.gone = gone.length;
@@ -235,7 +249,7 @@ export async function findFiles(config, type, id, report = {}) {
     return !config.perQuality || count[f.res] <= config.perQuality;
   });
   for (const f of shown) lists.set(f.hash, shown);
-  report.unchecked = wanted.filter(f => known(f) === undefined).length;
+  report.unchecked = inAdvance.filter(f => known(f) === undefined).length;
   Object.assign(report, { read: read.size, matched: all.length, shown: shown.length, rejected, perQuality: count, totalMs: Date.now() - started });
   const summary = {};
   for (const f of shown) {
@@ -246,13 +260,25 @@ export async function findFiles(config, type, id, report = {}) {
   return { want, files: shown };
 }
 
+const IN_NAME = /(?:^|[^a-z0-9])(?:\d{3,4}[pi]|\d{3,4}x\d{3,4}|[48]k|uhd|fhd|hd)(?![a-z0-9])/i;
+
+/**
+ * AIOStreams reads resolution and year from file and folder names only. What Easynews
+ * itself knows is passed on as a folder name if the file name does not contain it.
+ */
+function folderName(file, stem) {
+  const extra = [file.year, (file.width || file.height) && !IN_NAME.test(stem) && file.res].filter(Boolean);
+  return extra.length ? `${stem} ${extra.join(' ')}` : undefined;
+}
+
 export function toStream(file, base, chosen = []) {
   const d = details(`${file.label} ${file.name}`, file);
   const line = (...parts) => parts.filter(Boolean).join(' · ');
   const mbit = file.seconds ? `${((file.size * 8) / file.seconds / 1e6).toFixed(1)} Mbit/s` : '';
   const subs = two(file.subs).map(l => l.toUpperCase());
   const path = [file.farm, file.port, file.sig || '-', file.hash + file.ext, file.name + file.ext].map(encodeURIComponent).join('/');
-  const filename = (file.via === 'subject' ? file.label : file.name) + file.ext;
+  const stem = file.via === 'subject' ? file.label : file.name;
+  const filename = stem + file.ext;
   return {
     name: `Easynews Ultra\n${file.res === '2160p' ? '4K' : file.res}${d.hdr ? ` ${d.hdr}` : ''}`,
     description: [
@@ -265,6 +291,9 @@ export function toStream(file, base, chosen = []) {
     behaviorHints: {
       notWebReady: true,
       filename,
+      folderName: folderName(file, stem),
+      service: 'easynews', // for AIOStreams: playable at once, nothing to be cached first
+      cached: true,
       videoSize: file.size || undefined,
       bingeGroup: ['easynews-ultra', file.res, d.source, d.video, file.languages[0]].filter(Boolean).join('|'),
     },

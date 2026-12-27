@@ -73,7 +73,7 @@ test('set-up, streams and playback', async () => {
   assert.equal(res.headers.get('access-control-allow-origin'), '*');
   const { streams } = await res.json();
   assert.deepEqual(streams.map(s => s.name.split('\n')[1]), ['1080p', '720p', '4K HDR'], 'German first, best resolution first, English after that');
-  assert.ok(streams[0].description.includes('⭐ DE · ⭐ EN'));
+  assert.ok(streams[0].description.includes('⭐ DE 🇩🇪 · ⭐ EN 🇬🇧'));
   assert.ok(seen.queries.some(q => q.includes('"Testfall"')), 'translated title is part of the search');
   assert.ok(seen.most <= 2, 'Easynews allows two searches at a time');
   assert.ok(!JSON.stringify(streams).includes('ss@') && !JSON.stringify(streams).includes('p%C3%A4'), 'no login in stream addresses');

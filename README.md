@@ -14,8 +14,8 @@ An add-on for Stremio, Nuvio and AIOStreams that plays films and series from you
 | Episode check | title only in strict mode | season and episode, also `1x02`, `S5 VOL2 E01`, absolute anime numbers |
 | Unreadable file names | dropped | title is taken from the post subject |
 | Searches | one after another | two at a time, which is the Easynews limit per account |
-| Search cache | created anew for every request, so never used | shared, 6 hours, next episode is prepared |
-| Files that Easynews lists but no longer has | shown, playback fails | checked and hidden. If one is started anyway, the next best file in the same language plays |
+| Search cache | created anew for every request, so never used | shared, 6 hours |
+| Files that Easynews lists but no longer has | shown, playback fails | checked and hidden for your first language. Any other dead file is replaced by the most similar one when you play it |
 | Login in links | readable (Base64) | encrypted (AES-256-GCM) |
 
 Measured on answers recorded from Easynews in December 2026. The rules of Easynews++ were rebuilt from its source for this.
@@ -60,7 +60,11 @@ easynews.example.org {
 }
 ```
 
-In AIOStreams, add the copied address as a custom add-on.
+### AIOStreams
+
+Add the copied address as a custom add-on. Language, resolution and year are passed on in a form that AIOStreams understands, so its own filters and sorting work. No NNTP access or API key is needed for this.
+
+AIOStreams stops waiting for an add-on after 7 seconds by default. If results are missing the first time you open a title, raise the timeout of the add-on there, or set `CHECK_MS=1000`.
 
 ## Settings
 
@@ -73,11 +77,13 @@ In AIOStreams, add the copied address as a custom add-on.
 | `TRUST_PROXY` | `false` | Take the visitor's address from the proxy (last `X-Forwarded-For` entry) |
 | `MAX_PAGES` | `3` | Most pages of 1000 results per search |
 | `CACHE_ENTRIES` | `150` | Searches kept in memory |
-| `CHECK_MS` | `4000` | How long to wait for the check whether files still exist. The rest is checked in the background, `0` turns it off |
-| `PREFETCH` | `true` | Prepare the next episode |
+| `CHECK_FILES` | `20` | How many files in your first language are checked in advance per title |
+| `CHECK_MS` | `4000` | How long to wait for this check, less after a slow search. The rest goes on in the background, `0` turns the check in advance off |
+| `PREFETCH` | `false` | `true` prepares the next episode, which means more requests |
 
 ## Good to know
 
+- **Rules of Easynews:** the [terms of service](https://www.easynews.com/agreement/) only allow newsreaders and the Easynews website, unless Easynews has agreed to something else in writing. An add-on like this one is probably not covered, so Easynews could restrict or close your account. Use it at your own risk. The add-on keeps the number of requests low, but that does not change the rules.
 - Your add-on link gives access to your Easynews account. Do not share it.
 - Whoever runs a server can technically read the logins entered there. Host it yourself, or only use a server you trust.
 - The video goes straight from Easynews to your player. The server only passes on the address.
@@ -92,7 +98,8 @@ In AIOStreams, add the copied address as a custom add-on.
 ## Known limits
 
 - Easynews answers the first request even for files it no longer has. The add-on therefore asks several times, so opening a title can take up to 4 seconds longer the first time.
-- If no working file exists in your language, playback still fails.
+- Files in other languages are not checked before you play them. If one is gone, the most similar file plays instead: same language, same resolution if possible, about the same size. The start then takes a few seconds longer.
+- If no working file exists in that language, playback still fails.
 - Series with the same name are told apart by year, episode title and running time. A file whose name has none of these stays in the list.
 
 What is new in each version: [CHANGELOG.md](CHANGELOG.md).
@@ -112,5 +119,7 @@ Add-on für Stremio, Nuvio und AIOStreams, das Filme und Serien aus deinem eigen
 3. Zugang eingeben, Sprachen antippen, Link installieren.
 
 Auf einem Server braucht Stremio HTTPS, siehe das Caddy-Beispiel oben. Den Link nicht weitergeben, er öffnet deinen Easynews-Account.
+
+Wichtig: Die Regeln von Easynews erlauben nur Newsreader und die eigene Website, solange Easynews nichts anderes schriftlich genehmigt. Ein Add-on ist davon wahrscheinlich nicht abgedeckt, im schlimmsten Fall kann der Account gesperrt werden. Nutzung auf eigenes Risiko.
 
 Meldet die Seite, dass der Schlüssel nicht gespeichert werden kann, darf der Container nicht in `/data` schreiben. Dann `-e SECRET=ein-langer-zufälliger-Text` ergänzen und den Container neu erstellen.

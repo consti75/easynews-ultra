@@ -8,7 +8,7 @@ import { findFiles, replacements, toStream } from './streams.js';
 import { page } from './page.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const PREFETCH = process.env.PREFETCH !== 'false';
+const PREFETCH = process.env.PREFETCH === 'true';
 
 const manifest = configured => ({
   id: 'community.easynews-ultra',
@@ -89,7 +89,7 @@ async function streams(config, type, id, base) {
 /** The address for the player. Files that are gone are replaced by the next best one in the same language. */
 async function playable(config, target) {
   const { file, others } = replacements(target.file.replace(/\.[^.]+$/, ''), config.languages);
-  const candidates = [file, ...others.slice(0, 3)].filter(Boolean);
+  const candidates = [file, ...others.slice(0, 4)].filter(Boolean);
   for (const f of candidates) {
     if (!(await isThere(config, f))) continue;
     try {
