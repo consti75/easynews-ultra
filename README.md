@@ -60,6 +60,25 @@ easynews.example.org {
 }
 ```
 
+### Update
+
+Ready-made image: load the new one, then create the container again. Use the same options as the first time, including `SECRET` if you set it. Your link stays valid, because the key is kept in the volume.
+
+```sh
+docker pull ghcr.io/consti75/easynews-ultra:latest
+docker rm -f easynews-ultra
+docker run -d --name easynews-ultra --restart unless-stopped \
+  -p 127.0.0.1:7000:7000 -v easynews-ultra:/data \
+  ghcr.io/consti75/easynews-ultra:latest
+```
+
+Built from source:
+
+```sh
+git pull
+docker compose up -d --build
+```
+
 ### AIOStreams
 
 Add the copied address as a custom add-on. Language, resolution and year are passed on in a form that AIOStreams understands, so its own filters and sorting work. No NNTP access or API key is needed for this.
@@ -114,12 +133,36 @@ Not affiliated with Easynews or Stremio. MIT licence.
 
 Add-on für Stremio, Nuvio und AIOStreams, das Filme und Serien aus deinem eigenen Easynews-Account abspielt.
 
-1. Den `docker run`-Befehl von oben ausführen, oder das Repository klonen und `npm start` mit Node.js ab Version 20 starten.
+**Was es kann**
+
+- Sucht gleichzeitig mit deutschen, englischen und Originaltiteln, ohne TMDB-Key.
+- Zeigt nur die richtige Folge und hält Serien mit gleichem Namen auseinander.
+- Deine Sprachen stehen immer oben und sind mit einem Stern markiert.
+- Treffer in deiner ersten Sprache werden vorab geprüft, höchstens 20 pro Titel. Tote werden ausgeblendet.
+- Alle anderen werden erst beim Abspielen geprüft. Ist eine Datei tot, startet eine möglichst ähnliche: gleiche Sprache, wenn möglich gleiche Auflösung und etwa gleiche Größe.
+
+**Installieren**
+
+1. Den `docker run`-Befehl [von oben](#run-it) ausführen, oder das Repository klonen und `npm start` mit Node.js ab Version 20 starten.
 2. `http://localhost:7000/configure` öffnen. Die Seite ist auch auf Deutsch.
 3. Zugang eingeben, Sprachen antippen, Link installieren.
 
 Auf einem Server braucht Stremio HTTPS, siehe das Caddy-Beispiel oben. Den Link nicht weitergeben, er öffnet deinen Easynews-Account.
 
-Wichtig: Die Regeln von Easynews erlauben nur Newsreader und die eigene Website, solange Easynews nichts anderes schriftlich genehmigt. Ein Add-on ist davon wahrscheinlich nicht abgedeckt, im schlimmsten Fall kann der Account gesperrt werden. Nutzung auf eigenes Risiko.
+**Aktualisieren**
 
-Meldet die Seite, dass der Schlüssel nicht gespeichert werden kann, darf der Container nicht in `/data` schreiben. Dann `-e SECRET=ein-langer-zufälliger-Text` ergänzen und den Container neu erstellen.
+Die Befehle stehen oben unter [Update](#update): neues Image laden, den alten Container entfernen und mit denselben Angaben neu erstellen. Dein Link bleibt gültig.
+
+**AIOStreams**
+
+Den kopierten Link als Custom Add-on einfügen. Sprache, Auflösung und Jahr werden so übergeben, dass die Filter und die Sortierung von AIOStreams funktionieren. Ein NNTP-Zugang oder API-Key ist nicht nötig. AIOStreams wartet standardmäßig nur 7 Sekunden. Fehlen beim ersten Öffnen Ergebnisse, dort die Wartezeit für das Add-on erhöhen oder `CHECK_MS=1000` setzen.
+
+**Regeln von Easynews**
+
+Die [Regeln](https://www.easynews.com/agreement/) erlauben nur Newsreader und die eigene Website, solange Easynews nichts anderes schriftlich genehmigt. Ein Add-on ist davon wahrscheinlich nicht abgedeckt, im schlimmsten Fall kann der Account gesperrt werden. Nutzung auf eigenes Risiko.
+
+**Probleme**
+
+- Der Schlüssel kann nicht gespeichert werden: Der Container darf nicht in `/data` schreiben. `-e SECRET=ein-langer-zufälliger-Text` ergänzen und den Container neu erstellen.
+- Easynews ist nicht erreichbar: Der Grund steht in Klammern. `ENOTFOUND` und `EAI_AGAIN` bedeuten, dass DNS im Container nicht funktioniert, `timeout`, dass eine Firewall oder ein VPN die Verbindung blockiert.
+- Alles andere: `docker logs easynews-ultra`.
