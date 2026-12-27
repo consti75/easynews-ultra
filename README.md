@@ -129,6 +129,12 @@ What is new in each version: [CHANGELOG.md](CHANGELOG.md).
 
 Not affiliated with Easynews or Stremio. MIT licence.
 
+## Support
+
+If you like this project and would like to support my work, feel free to leave a small tip — completely optional, of course:
+
+<a href="https://ko-fi.com/consti75"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support on Ko-fi"/></a>
+
 ## Deutsch
 
 Add-on für Stremio, Nuvio und AIOStreams, das Filme und Serien aus deinem eigenen Easynews-Account abspielt.
@@ -166,3 +172,9 @@ Die [Regeln](https://www.easynews.com/agreement/) erlauben nur Newsreader und di
 - Der Schlüssel kann nicht gespeichert werden: Der Container darf nicht in `/data` schreiben. `-e SECRET=ein-langer-zufälliger-Text` ergänzen und den Container neu erstellen.
 - Easynews ist nicht erreichbar: Der Grund steht in Klammern. `ENOTFOUND` und `EAI_AGAIN` bedeuten, dass DNS im Container nicht funktioniert, `timeout`, dass eine Firewall oder ein VPN die Verbindung blockiert.
 - Alles andere: `docker logs easynews-ultra`.
+
+**Projekt unterstützen**
+
+Wenn dir dieses Projekt gefällt und du meine Arbeit unterstützen möchtest, freue ich mich über eine kleine Spende – das ist natürlich komplett freiwillig und absolut kein Muss:
+
+<a href="https://ko-fi.com/consti75"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support on Ko-fi"/></a>
