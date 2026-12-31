@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.6.0
+
+- **Much better search coverage for anime, packs and localized releases.**
+  - Duplicate localized IMDb entries for the same anime (for example US dubs sharing TVDB ids, air dates or overlapping run years) are no longer treated as other shows, and bogus runtimes under 5 minutes (series) or 20 minutes (movies) are ignored. True reboots stay separate.
+  - Named anime seasons and manga adaptations are loaded in the same Wikidata request (for example *Sailor Moon R / S / SuperS / Sailor Stars*, *Pretty Guardian Sailor Moon*, *High School DxD New / BorN / Hero*), while generic Wikipedia season labels (`Staffel 1`, `season 1`, `liste des épisodes`) are skipped.
+  - Three-digit anime episode numbers (`001`, `E001`, `090`, `167`) are searched in file names (`fil`) instead of post subjects, alongside season-title queries, dual spellings for apostrophes (`Don't` / `Dont` / `Don t`) and hyphens (`Spider-Man` / `SpiderMan`), and `S01E106`/`S03E106` numbering.
+  - Conditional `extra` searches (loose word order for joined titles and a primary-language query such as `(German | Deutsch)`) only run when fewer than 20 matches in the first language are found.
+  - Movies missing a title in your first language on Wikidata can now be found via embedded IMDb IDs (for example `[tt13701202]`) or via a strict franchise prefix + year + tight runtime + subtitle word-stem match (for example *Miraculous World: London, at the Edge of Time*).
+- **Better matching of Usenet packs and release names.**
+  - Handles `AutoUnRAR` subject suffixes, show-level RAR archives with bare `S01_E01` file names, leading episode numbers inside verified season/complete packs, dotted/hyphenated anime episode numbers (`Name.-.15.-.1080p`), `[tmdbid=...]` tags, `tvarchiv.`/`Uploader.Presents-`/`Season 1 [...]_` prefixes, mixed-case scene names, `German ver.`, `Part Two` ↔ `2` (`dune2`), stripped umlauts (`Trkisch fr Anfnger`), and `Extended` / `SEE` / `Director's Cut` movie runtimes up to +38%.
+  - Rejects `Special` episodes when looking for regular season episodes, filters plural `Trailers`, `NCOP`/`NCED` and `Textless Opening`/`Ending` clips as samples, and prevents multi-episode RAR subjects from matching unrelated files.
+- **Cleaner decoding, language detection and playback.**
+  - Decodes Latin-1/numeric HTML entities and repairs double/multi-pass UTF-8 mojibake in Easynews titles and subjects, strips Perl `ARRAY(0x...)` leaks, and ignores non-video/split-archive extensions (`.ezset`, `.webp`, `.001`, `.r00`, etc.).
+  - Reads audio languages from post subjects as well (including `Staffel` and `Englisch`), excludes `zxx`, guards both before and after `sub`/`subs`/`subtitles`, ignores apostrophe titles containing language words, and prefers alive reposts when deduplicating.
+  - Recognises `UHDBD`, `UHDRemux`, `HDR10P`, `HLG`, `AC3D`, `DTSD` tags (without mistaking `DTS-HD` for HD video), expands title lookup languages (including `nb` → `no`), looks up namesakes in parallel with translated titles, and renews expired signatures during on-play checks instead of marking live files as gone.
+
 ## 1.5.1
 
 - **Fixed: "Hide files that are only in other languages" let many files through** ([#8](https://github.com/consti75/easynews-ultra/issues/8), thanks to Screamio). Files whose audio language Easynews does not know were always shown. The add-on now recognises 26 languages in the file name instead of 6. If the name says nothing either, the file is treated as English, unless its title is the one in your language.
